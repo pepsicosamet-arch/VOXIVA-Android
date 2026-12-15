@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VOXIVA</string>
+    <string name="channel_messages">Mesajlar</string>
+    <string name="offline">İnternet bağlantısı yok. Bağlantı gelince otomatik yenilenecek.</string>
+</resources>

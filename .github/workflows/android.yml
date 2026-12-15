@@ -1,0 +1,60 @@
+# VOXIVA Android: her gönderimde imzasız release APK derlenir ve "build-output" dalına konur.
+# İmzalama, imza anahtarı GitHub'a gitmeden ayrı yapılır.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: APK derle
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Çıktıyı ve imza araçlarını hazırla
+        run: |
+          set -e
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          mkdir -p dist/tools
+          cp android/app/build/outputs/apk/release/*.apk dist/app-release-unsigned.apk
+          cp "$BT/lib/apksigner.jar" dist/tools/
+          cp "$BT/zipalign" dist/tools/ || true
+          cp -r "$BT/lib64" dist/tools/ 2>/dev/null || true
+          echo "${{ github.sha }}" > dist/SOURCE_SHA
+          ls -la dist dist/tools
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VOXIVA-APK-unsigned
+          path: dist/app-release-unsigned.apk
+
+      - name: build-output dalına gönder
+        run: |
+          cd dist
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b build-output
+          git add -A
+          git commit -q -m "APK derlemesi ${{ github.run_number }} (${{ github.sha }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-output
