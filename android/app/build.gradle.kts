@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "tr.com.novaindirici.mesaj"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "tr.com.novaindirici.mesaj"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 5
-        versionName = "3.0.0"
+        targetSdk = 36
+        versionCode = 6
+        versionName = "3.2.0"
         // Sunucu adresi: alan adı değişirse sadece burayı güncelleyin
         buildConfigField("String", "APP_URL", "\"https://voxiva.com.tr/\"")
     }
@@ -27,6 +27,20 @@ android {
                 keyAlias = System.getenv("NM_KEY_ALIAS")
                 keyPassword = System.getenv("NM_KEY_PASSWORD")
             }
+        }
+    }
+
+    // İki dağıtım: "site" = voxiva.com.tr/indir APK'sı (kendini günceller), "play" = Google Play (Play günceller)
+    flavorDimensions += "store"
+    productFlavors {
+        create("site") {
+            dimension = "store"
+            buildConfigField("String", "STORE", "\"site\"")
+        }
+        create("play") {
+            dimension = "store"
+            applicationId = "tr.com.voxiva.app"
+            buildConfigField("String", "STORE", "\"play\"")
         }
     }
 

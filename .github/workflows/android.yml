@@ -1,6 +1,6 @@
 # VOXIVA Android: her gönderimde imzasız release APK derlenir ve "build-output" dalına konur.
 # İmzalama, imza anahtarı GitHub'a gitmeden ayrı yapılır.
-name: Android APK
+name: Android APK + AAB
 
 on:
   push:
@@ -26,18 +26,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
 
-      - name: APK derle
+      - name: APK (site) ve AAB (Google Play) derle
         working-directory: android
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleSiteRelease bundlePlayRelease --no-daemon --stacktrace
 
       - name: Çıktıyı ve imza araçlarını hazırla
         run: |
           set -e
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           mkdir -p dist/tools
-          cp android/app/build/outputs/apk/release/*.apk dist/app-release-unsigned.apk
+          cp android/app/build/outputs/apk/site/release/*.apk dist/app-release-unsigned.apk
+          cp android/app/build/outputs/bundle/playRelease/*.aab dist/app-play-release-unsigned.aab
           cp "$BT/lib/apksigner.jar" dist/tools/
           cp "$BT/zipalign" dist/tools/ || true
           cp -r "$BT/lib64" dist/tools/ 2>/dev/null || true
@@ -47,7 +48,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VOXIVA-APK-unsigned
-          path: dist/app-release-unsigned.apk
+          path: |
+            dist/app-release-unsigned.apk
+            dist/app-play-release-unsigned.aab
 
       - name: build-output dalına gönder
         run: |

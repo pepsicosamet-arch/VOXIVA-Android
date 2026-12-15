@@ -28,6 +28,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import android.widget.FrameLayout
 import java.io.File
 
 /**
@@ -86,7 +90,22 @@ class MainActivity : AppCompatActivity() {
         if (getSharedPreferences("nm", Context.MODE_PRIVATE).getBoolean("bg_on", false)) NotifyService.start(this)
 
         web = WebView(this)
-        setContentView(web)
+        // Android 15+ (API 35/36) uygulamayı kenardan kenara çizer: durum çubuğu, gezinme çubuğu
+        // ve klavye kadar boşluk bırakıp WebView'i bunların arasına yerleştiriyoruz.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val root = FrameLayout(this).apply { setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.brand)) }
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -236,7 +255,7 @@ class MainActivity : AppCompatActivity() {
             val id = dm.enqueue(req)
             Toast.makeText(this, "İndiriliyor: $name", Toast.LENGTH_SHORT).show()
             // Uygulama güncellemesi (APK) inince yükleyiciyi aç
-            if (name.endsWith(".apk", true) || mime == "application/vnd.android.package-archive") {
+            if (BuildConfig.STORE == "site" && (name.endsWith(".apk", true) || mime == "application/vnd.android.package-archive")) {
                 val rc = object : android.content.BroadcastReceiver() {
                     override fun onReceive(c: Context, i: Intent) {
                         if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return
@@ -300,6 +319,10 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
+
+        /** "play" ise uygulama Google Play'den güncellenir; web APK güncelleme penceresi göstermez. */
+        @JavascriptInterface
+        fun store(): String = BuildConfig.STORE
 
         /** Giriş yapılınca çağrılır: uygulama kapalıyken de bildirim gelsin */
         @JavascriptInterface
